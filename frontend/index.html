@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debate Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+  <header class="border-b border-gray-800 px-6 py-4">
+    <div class="max-w-5xl mx-auto flex items-center gap-3">
+      <span class="text-xl">⚖️</span>
+      <h1 class="text-xl font-semibold">Debate Engine</h1>
+      <span class="text-xs text-gray-500 ml-auto">powered by Claude</span>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 py-8 space-y-6">
+    <div>
+      <h2 class="text-2xl font-bold mb-1">Steelmanned Debate Generator</h2>
+      <p class="text-gray-400 text-sm">Get the strongest arguments for both sides of any topic.</p>
+    </div>
+
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+      <input id="topic" type="text" placeholder="e.g. Universal Basic Income should be implemented globally"
+        class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-blue-500"
+        value="Remote work is better than office work for knowledge workers">
+      <div class="flex gap-3 items-center">
+        <label class="text-sm text-gray-400">Depth:</label>
+        <select id="depth" class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm">
+          <option value="quick">Quick (2 args each)</option>
+          <option value="standard" selected>Standard (3 args)</option>
+          <option value="deep">Deep (5 args)</option>
+        </select>
+        <button onclick="generateDebate()" class="ml-auto bg-blue-600 hover:bg-blue-500 text-white font-medium px-6 py-2 rounded-lg transition-colors">
+          Generate Debate
+        </button>
+      </div>
+    </div>
+
+    <div id="loading" class="hidden text-center py-12 text-gray-400">
+      <div class="inline-block animate-spin rounded-full h-8 w-8 border-2 border-blue-400 border-t-transparent mb-3"></div>
+      <p>Generating steelmanned arguments…</p>
+    </div>
+
+    <div id="result" class="hidden space-y-6"></div>
+  </main>
+
+  <script>
+    const API = '';
+
+    async function generateDebate() {
+      const topic = document.getElementById('topic').value.trim();
+      const depth = document.getElementById('depth').value;
+      if (!topic) return;
+
+      document.getElementById('loading').classList.remove('hidden');
+      document.getElementById('result').classList.add('hidden');
+
+      try {
+        const res = await fetch(`${API}/debate`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ topic, depth })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail);
+        renderDebate(data);
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    function strengthBadge(s) {
+      const colors = { strong: 'bg-emerald-800 text-emerald-300', moderate: 'bg-yellow-800 text-yellow-300', weak: 'bg-gray-700 text-gray-400' };
+      return `<span class="text-xs px-2 py-0.5 rounded ${colors[s] || colors.weak}">${s}</span>`;
+    }
+
+    function renderDebate(d) {
+      const el = document.getElementById('result');
+      el.innerHTML = `
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
+          <h3 class="text-lg font-bold mb-1">${d.topic}</h3>
+          <p class="text-gray-400 text-sm">${d.context}</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${renderSide(d.pro, 'FOR', 'emerald')}
+          ${renderSide(d.con, 'AGAINST', 'red')}
+        </div>
+        ${d.key_tensions.length ? `
+        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5">
+          <h4 class="text-sm font-semibold text-yellow-400 uppercase tracking-wider mb-3">Key Tensions</h4>
+          <ul class="space-y-2">${d.key_tensions.map(t => `<li class="text-sm text-gray-300 flex gap-2"><span class="text-yellow-600">⚡</span>${t}</li>`).join('')}</ul>
+        </div>` : ''}
+        <div class="bg-gray-900 border border-blue-800/40 rounded-xl p-5">
+          <h4 class="text-sm font-semibold text-blue-400 uppercase tracking-wider mb-2">Synthesis</h4>
+          <p class="text-sm text-gray-300">${d.verdict}</p>
+        </div>`;
+      el.classList.remove('hidden');
+    }
+
+    function renderSide(side, label, color) {
+      const borderColor = color === 'emerald' ? 'border-emerald-800/50' : 'border-red-800/50';
+      const labelColor = color === 'emerald' ? 'text-emerald-400' : 'text-red-400';
+      return `
+        <div class="bg-gray-900 border ${borderColor} rounded-xl p-5">
+          <div class="${labelColor} text-xs font-bold uppercase tracking-wider mb-2">${label}</div>
+          <p class="text-sm font-medium mb-3">${side.thesis}</p>
+          <div class="space-y-3">
+            ${side.arguments.map(a => `
+              <div class="bg-gray-800/50 rounded-lg p-3">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-sm font-medium">${a.point}</span>
+                  ${strengthBadge(a.strength)}
+                </div>
+                <p class="text-xs text-gray-400">${a.evidence}</p>
+              </div>`).join('')}
+          </div>
+          <p class="text-xs text-gray-400 mt-3 italic">${side.conclusion}</p>
+        </div>`;
+    }
+
+    document.getElementById('topic').addEventListener('keydown', e => {
+      if (e.key === 'Enter') generateDebate();
+    });
+  </script>
+</body>
+</html>
